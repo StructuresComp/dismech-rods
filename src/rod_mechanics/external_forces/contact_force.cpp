@@ -177,6 +177,12 @@ void ContactForce::computeFriction(double dt) {
     double f2e_n = f2e.norm();
 
     double fn = (f1s + f1e).norm();
+    if (fn == 0.0) {
+        friction_forces.setZero();
+        // Use the zero-friction Jacobian path when the contact normal is undefined.
+        friction_type = ZERO_VEL;
+        return;
+    }
 
     double beta11 = f1s_n / fn;
     double beta21 = f2s_n / fn;
@@ -232,7 +238,6 @@ void ContactForce::computeFriction(double dt) {
 }
 
 void ContactForce::computeForce(double dt) {
-    static bool first_iter = true;
     auto stepper = weak_stepper.lock();
     col_detector->narrowPhaseCollisionDetection();
     for (const auto& contact_id : col_detector->contact_ids) {
@@ -282,7 +287,7 @@ void ContactForce::computeForce(double dt) {
         contact_gradient *= contact_stiffness;
 
         // add friction
-        if (friction && !first_iter) {
+        if (friction) {
             prepFrictionInput(dt);
             computeFriction(dt);
 
@@ -295,12 +300,10 @@ void ContactForce::computeForce(double dt) {
             stepper->addForce(4 * idx2 + e1, contact_gradient[e1 + 6], idx6);
             stepper->addForce(4 * idx4 + e1, contact_gradient[e1 + 9], idx6);
         }
-        first_iter = false;
     }
 }
 
 void ContactForce::computeForceAndJacobian(double dt) {
-    static bool first_iter = true;
     auto stepper = weak_stepper.lock();
     col_detector->narrowPhaseCollisionDetection();
     for (const auto& contact_id : col_detector->contact_ids) {
@@ -363,7 +366,7 @@ void ContactForce::computeForceAndJacobian(double dt) {
         contact_hessian *= contact_stiffness;
 
         // add friction
-        if (friction && !first_iter) {
+        if (friction) {
             prepFrictionInput(dt);
             computeFriction(dt);
 
@@ -448,6 +451,5 @@ void ContactForce::computeForceAndJacobian(double dt) {
                                      idx6);
             }
         }
-        first_iter = false;
     }
 }
